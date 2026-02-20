@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Student Result Management System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #eef2f6;
+    padding: 20px;
+}
+.container {
+    max-width: 950px;
+    margin: auto;
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+}
+h2 { text-align: center; }
+input, select, button {
+    padding: 8px;
+    margin: 5px;
+}
+button {
+    background: #007bff;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+button:hover { background: #0056b3; }
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+th, td {
+    border: 1px solid #333;
+    padding: 8px;
+    text-align: center;
+}
+th {
+    background: #007bff;
+    color: white;
+}
+.parent-box {
+    background: #f2f5fa;
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 6px;
+    font-weight: bold;
+}
+.chart-box {
+    width: 400px;
+    margin: 20px auto;
+}
+#mainPage { display: none; }
+@media print {
+    input, select, button { display: none; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container" id="loginPage">
+    <h2>Login</h2>
+    <input type="text" id="username" placeholder="Username"><br>
+    <input type="password" id="password" placeholder="Password"><br>
+    <button onclick="login()">Login</button>
+    <p id="loginMsg" style="color:red;"></p>
+</div>
+
+<div class="container" id="mainPage">
+
+<h2>STUDENT MARKS MEMO</h2>
+
+<input type="text" id="roll" placeholder="Roll No">
+<input type="text" id="name" placeholder="Student Name"><br>
+
+<input type="text" id="parentName" placeholder="Father Name">
+<input type="text" id="parentPhone" placeholder="Phone Number"><br>
+
+<select id="className" onchange="loadSections()">
+    <option value="">Select Class</option>
+    <option>Class 1</option>
+    <option>Class 2</option>
+    <option>Class 3</option>
+    <option>Class 4</option>
+    <option>Class 5</option>
+    <option>Class 6</option>
+    <option>Class 7</option>
+    <option>Class 8</option>
+    <option>Class 9</option>
+    <option>Class 10</option>
+</select>
+
+<select id="section">
+    <option value="">Select Section</option>
+</select>
+
+<input type="text" id="examYear" placeholder="Exam Year"><br>
+
+<input type="number" id="telugu" placeholder="Telugu">
+<input type="number" id="hindi" placeholder="Hindi">
+<input type="number" id="english" placeholder="English">
+<input type="number" id="maths" placeholder="Maths">
+<input type="number" id="science" placeholder="Science">
+<input type="number" id="social" placeholder="Social"><br>
+
+<button onclick="generateMemo()">Generate Memo</button>
+<button onclick="window.print()">Print Memo</button>
+
+<div class="parent-box">
+    Student: <span id="dName">—</span> |
+    Roll: <span id="dRoll">—</span><br>
+    Class: <span id="dClass">—</span> |
+    Section: <span id="dSection">—</span><br>
+    Father: <span id="pName">—</span> |
+    Phone: <span id="pPhone">—</span>
+</div>
+
+<table>
+<thead>
+<tr>
+    <th>Subject</th>
+    <th>Marks</th>
+    <th>Grade</th>
+    <th>Status</th>
+</tr>
+</thead>
+<tbody id="memoTable"></tbody>
+</table>
+
+<div id="summary"></div>
+
+<div class="chart-box">
+    <canvas id="marksChart"></canvas>
+</div>
+
+</div>
+
+<script>
+let chart;
+
+/* GET ELEMENTS SAFELY */
+const username = document.getElementById("username");
+const password = document.getElementById("password");
+const loginPage = document.getElementById("loginPage");
+const mainPage = document.getElementById("mainPage");
+const loginMsg = document.getElementById("loginMsg");
+const section = document.getElementById("section");
+const memoTable = document.getElementById("memoTable");
+const summary = document.getElementById("summary");
+const examYear = document.getElementById("examYear");
+const roll = document.getElementById("roll");
+const className = document.getElementById("className");
+const parentName = document.getElementById("parentName");
+const parentPhone = document.getElementById("parentPhone");
+const marksChart = document.getElementById("marksChart");
+
+/* DEFAULT PASSWORD */
+if (!localStorage.getItem("password")) {
+    localStorage.setItem("password", "1234");
+}
+
+/* LOGIN */
+function login() {
+    if (username.value === "admin" &&
+        password.value === localStorage.getItem("password")) {
+        loginPage.style.display = "none";
+        mainPage.style.display = "block";
+    } else {
+        loginMsg.innerText = "Invalid Username or Password";
+    }
+}
+
+/* LOAD SECTIONS */
+function loadSections() {
+    section.innerHTML = `
+        <option value="">Select Section</option>
+        <option>A</option>
+        <option>B</option>
+        <option>C</option>
+        <option>D</option>
+    `;
+}
+
+/* GRADE & STATUS */
+function getGrade(m) {
+    if (m >= 90) return "A+";
+    else if (m >= 80) return "A";
+    else if (m >= 70) return "B";
+    else if (m >= 60) return "C";
+    else if (m >= 50) return "D";
+    else return "Fail";
+}
+function getStatus(m) {
+    return m >= 35 ? "Pass" : "Fail";
+}
+
+/* GENERATE MEMO */
+function generateMemo() {
+
+    let subjects = [
+        ["Telugu", +telugu.value || 0],
+        ["Hindi", +hindi.value || 0],
+        ["English", +english.value || 0],
+        ["Maths", +maths.value || 0],
+        ["Science", +science.value || 0],
+        ["Social", +social.value || 0]
+    ];
+
+    memoTable.innerHTML = "";
+    let total = 0;
+    let pass = true;
+
+    subjects.forEach(s => {
+        let row = memoTable.insertRow();
+        row.insertCell(0).innerText = s[0];
+        row.insertCell(1).innerText = s[1];
+        row.insertCell(2).innerText = getGrade(s[1]);
+        row.insertCell(3).innerText = getStatus(s[1]);
+        total += s[1];
+        if (s[1] < 35) pass = false;
+    });
+
+    let percent = (total / 600) * 100;
+
+    summary.innerHTML = `
+        <b>Exam Year:</b> ${examYear.value} |
+        <b>Total:</b> ${total}/600 |
+        <b>Percentage:</b> ${percent.toFixed(2)}% |
+        <b>Result:</b> ${pass ? "PASS" : "FAIL"}
+    `;
+
+    document.getElementById("dName").innerText =
+        document.getElementById("name").value;
+    document.getElementById("dRoll").innerText = roll.value;
+    document.getElementById("dClass").innerText = className.value;
+    document.getElementById("dSection").innerText = section.value;
+    document.getElementById("pName").innerText = parentName.value;
+    document.getElementById("pPhone").innerText = parentPhone.value;
+
+    drawChart(subjects.map(s => s[1]));
+}
+
+/* PIE CHART */
+function drawChart(marks) {
+    if (chart) chart.destroy();
+    chart = new Chart(marksChart, {
+        type: "pie",
+        data: {
+            labels: ["Telugu","Hindi","English","Maths","Science","Social"],
+            datasets: [{
+                data: marks,
+                backgroundColor: [
+                    "#ff6384","#36a2eb","#ffce56",
+                    "#4bc0c0","#9966ff","#ff9f40"
+                ]
+            }]
+        }
+    });
+}
+</script>
+
+</body>
+</html>
